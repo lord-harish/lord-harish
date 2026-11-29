@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 
 const sectionIds = ['home', 'about', 'skills', 'projects', 'experience', 'education', 'contact'];
 
 export default function useActiveSection() {
   const [activeSection, setActiveSection] = useState('home');
+  const { pathname } = useLocation();
 
   useEffect(() => {
     const observers = [];
@@ -26,7 +28,7 @@ export default function useActiveSection() {
     });
 
     return () => observers.forEach((observer) => observer.disconnect());
-  }, []);
+  }, [pathname]);
 
   return activeSection;
 }

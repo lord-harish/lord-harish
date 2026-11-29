@@ -1,5 +1,7 @@
 import { motion } from 'framer-motion';
 import { ArrowUp, Github, Linkedin, Mail } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useLenis } from '../../context/SmoothScrollContext.jsx';
 import { emailAddress, emailUrl, githubUrl, linkedinUrl } from '../../data/links.js';
 
 const footerLinks = [
@@ -18,11 +20,23 @@ const socialLinks = [
   { href: emailUrl, icon: Mail, label: 'Send email' },
 ];
 
-function scrollToTop() {
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
 export default function Footer() {
+  const { scrollTo } = useLenis();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+
+  const handleAnchorClick = (event, href) => {
+    event.preventDefault();
+    if (pathname !== '/') {
+      navigate('/');
+      requestAnimationFrame(() => {
+        setTimeout(() => scrollTo(href), 60);
+      });
+      return;
+    }
+    scrollTo(href);
+  };
+
   return (
     <footer id="contact" className="relative z-10 border-t border-white/6">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -59,6 +73,7 @@ export default function Footer() {
               <a
                 key={link.label}
                 href={link.href}
+                onClick={(e) => handleAnchorClick(e, link.href)}
                 className="glass-pill rounded-lg px-3 py-2 text-sm font-semibold text-muted hover:text-neon"
               >
                 {link.label}
@@ -86,7 +101,7 @@ export default function Footer() {
             {/* Back to top */}
             <button
               type="button"
-              onClick={scrollToTop}
+              onClick={() => scrollTo(0)}
               className="btn-magnetic glass-button flex h-10 items-center gap-2 rounded-lg px-4 text-xs font-bold uppercase tracking-[0.15em] text-muted hover:text-neon"
               aria-label="Scroll back to top"
             >

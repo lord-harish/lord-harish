@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useCallback } from 'react';
 import Lenis from 'lenis';
+import { useLenis } from '../../context/SmoothScrollContext.jsx';
 import './ScrollStack.css';
 
 export const ScrollStackItem = ({ children, itemClassName = '' }) => (
@@ -24,14 +25,21 @@ const ScrollStack = ({
   const scrollerRef = useRef(null);
   const stackCompletedRef = useRef(false);
   const animationFrameRef = useRef(null);
-  const lenisRef = useRef(null);
+  const localLenisRef = useRef(null);
   const cardsRef = useRef([]);
   const lastTransformsRef = useRef(new Map());
-  const isUpdatingRef = useRef(false);
+  const metricsRef = useRef({
+    cardTops: [],
+    endElementTop: 0,
+    containerHeight: 0,
+  });
+
+  const { lenis: globalLenis } = useLenis();
 
   const calculateProgress = useCallback((scrollTop, start, end) => {
     if (scrollTop < start) return 0;
     if (scrollTop > end) return 1;
+    if (end === start) return 1;
     return (scrollTop - start) / (end - start);
   }, []);
 
@@ -42,25 +50,8 @@ const ScrollStack = ({
     return parseFloat(value);
   }, []);
 
-  const getScrollData = useCallback(() => {
-    if (useWindowScroll) {
-      return {
-        scrollTop: window.scrollY || document.documentElement.scrollTop,
-        containerHeight: window.innerHeight,
-        scrollContainer: document.documentElement
-      };
-    } else {
-      const scroller = scrollerRef.current;
-      return {
-        scrollTop: scroller ? scroller.scrollTop : 0,
-        containerHeight: scroller ? scroller.clientHeight : window.innerHeight,
-        scrollContainer: scroller
-      };
-    }
-  }, [useWindowScroll]);
-
   const getElementOffset = useCallback(
-    element => {
+    (element) => {
       if (!element) return 0;
       if (useWindowScroll) {
         let top = 0;
@@ -70,189 +61,148 @@ const ScrollStack = ({
           el = el.offsetParent;
         }
         return top;
-      } else {
-        return element.offsetTop;
       }
+      return element.offsetTop;
     },
-    [useWindowScroll]
+    [useWindowScroll],
   );
 
-  const updateCardTransforms = useCallback(() => {
-    if (!cardsRef.current.length || isUpdatingRef.current) return;
+  const measureLayout = useCallback(() => {
+    const scroller = scrollerRef.current;
+    const cards = cardsRef.current;
+    if (!cards.length) return;
 
-    isUpdatingRef.current = true;
-
-    const { scrollTop, containerHeight } = getScrollData();
-    const stackPositionPx = parsePercentage(stackPosition, containerHeight);
-    const scaleEndPositionPx = parsePercentage(scaleEndPosition, containerHeight);
-
-    const endElement = scrollerRef.current?.querySelector('.scroll-stack-end') ||
+    const endElement =
+      scroller?.querySelector('.scroll-stack-end') ||
       (useWindowScroll ? document.querySelector('.scroll-stack-end') : null);
 
-    const endElementTop = endElement ? getElementOffset(endElement) : 0;
+    metricsRef.current = {
+      cardTops: cards.map((card) => getElementOffset(card)),
+      endElementTop: endElement ? getElementOffset(endElement) : 0,
+      containerHeight: useWindowScroll
+        ? window.innerHeight
+        : scroller?.clientHeight || window.innerHeight,
+    };
+  }, [getElementOffset, useWindowScroll]);
 
-    cardsRef.current.forEach((card, i) => {
-      if (!card) return;
+  const updateCardTransforms = useCallback(
+    (explicitScrollTop) => {
+      const cards = cardsRef.current;
+      if (!cards.length) return;
 
-      const cardTop = getElementOffset(card);
-      const triggerStart = cardTop - stackPositionPx - itemStackDistance * i;
-      const triggerEnd = cardTop - scaleEndPositionPx;
-      const pinStart = cardTop - stackPositionPx - itemStackDistance * i;
+      const { cardTops, endElementTop, containerHeight } = metricsRef.current;
+      if (!cardTops.length || !containerHeight) return;
+
+      const scrollTop =
+        typeof explicitScrollTop === 'number'
+          ? explicitScrollTop
+          : useWindowScroll
+            ? window.scrollY || document.documentElement.scrollTop
+            : scrollerRef.current?.scrollTop || 0;
+
+      const stackPositionPx = parsePercentage(stackPosition, containerHeight);
+      const scaleEndPositionPx = parsePercentage(scaleEndPosition, containerHeight);
       const pinEnd = endElementTop - containerHeight / 2;
 
-      const scaleProgress = calculateProgress(scrollTop, triggerStart, triggerEnd);
-      const targetScale = baseScale + i * itemScale;
-      const scale = 1 - scaleProgress * (1 - targetScale);
-      const rotation = rotationAmount ? i * rotationAmount * scaleProgress : 0;
-
-      let blur = 0;
-      if (blurAmount) {
-        let topCardIndex = 0;
-        for (let j = 0; j < cardsRef.current.length; j++) {
-          const jCardTop = getElementOffset(cardsRef.current[j]);
-          const jTriggerStart = jCardTop - stackPositionPx - itemStackDistance * j;
+      let topCardIndex = 0;
+      if (blurAmount > 0) {
+        for (let j = 0; j < cardTops.length; j++) {
+          const jTriggerStart = cardTops[j] - stackPositionPx - itemStackDistance * j;
           if (scrollTop >= jTriggerStart) {
             topCardIndex = j;
           }
         }
+      }
 
-        if (i < topCardIndex) {
-          const depthInStack = topCardIndex - i;
-          blur = Math.max(0, depthInStack * blurAmount);
+      for (let i = 0; i < cards.length; i++) {
+        const card = cards[i];
+        if (!card) continue;
+
+        const cardTop = cardTops[i];
+        const triggerStart = cardTop - stackPositionPx - itemStackDistance * i;
+        const triggerEnd = cardTop - scaleEndPositionPx;
+        const pinStart = triggerStart;
+
+        const scaleProgress = calculateProgress(scrollTop, triggerStart, triggerEnd);
+        const targetScale = baseScale + i * itemScale;
+        const scale = 1 - scaleProgress * (1 - targetScale);
+        const rotation = rotationAmount ? i * rotationAmount * scaleProgress : 0;
+
+        let blur = 0;
+        if (blurAmount > 0 && i < topCardIndex) {
+          blur = Math.max(0, (topCardIndex - i) * blurAmount);
+        }
+
+        let translateY = 0;
+        if (scrollTop >= pinStart && scrollTop <= pinEnd) {
+          translateY = scrollTop - cardTop + stackPositionPx + itemStackDistance * i;
+        } else if (scrollTop > pinEnd) {
+          translateY = pinEnd - cardTop + stackPositionPx + itemStackDistance * i;
+        }
+
+        const newTransform = {
+          translateY: Math.round(translateY * 100) / 100,
+          scale: Math.round(scale * 1000) / 1000,
+          rotation: Math.round(rotation * 100) / 100,
+          blur: Math.round(blur * 100) / 100,
+        };
+
+        const lastTransform = lastTransformsRef.current.get(i);
+        const hasChanged =
+          !lastTransform ||
+          Math.abs(lastTransform.translateY - newTransform.translateY) > 0.1 ||
+          Math.abs(lastTransform.scale - newTransform.scale) > 0.001 ||
+          Math.abs(lastTransform.rotation - newTransform.rotation) > 0.1 ||
+          Math.abs(lastTransform.blur - newTransform.blur) > 0.1;
+
+        if (hasChanged) {
+          const transform =
+            newTransform.rotation !== 0
+              ? `translate3d(0, ${newTransform.translateY}px, 0) scale(${newTransform.scale}) rotate(${newTransform.rotation}deg)`
+              : `translate3d(0, ${newTransform.translateY}px, 0) scale(${newTransform.scale})`;
+
+          card.style.transform = transform;
+          if (blurAmount > 0) {
+            card.style.filter = newTransform.blur > 0 ? `blur(${newTransform.blur}px)` : '';
+          }
+
+          lastTransformsRef.current.set(i, newTransform);
+        }
+
+        if (i === cards.length - 1) {
+          const isInView = scrollTop >= pinStart && scrollTop <= pinEnd;
+          if (isInView && !stackCompletedRef.current) {
+            stackCompletedRef.current = true;
+            onStackComplete?.();
+          } else if (!isInView && stackCompletedRef.current) {
+            stackCompletedRef.current = false;
+          }
         }
       }
-
-      let translateY = 0;
-      const isPinned = scrollTop >= pinStart && scrollTop <= pinEnd;
-
-      if (isPinned) {
-        translateY = scrollTop - cardTop + stackPositionPx + itemStackDistance * i;
-      } else if (scrollTop > pinEnd) {
-        translateY = pinEnd - cardTop + stackPositionPx + itemStackDistance * i;
-      }
-
-      const newTransform = {
-        translateY: Math.round(translateY * 100) / 100,
-        scale: Math.round(scale * 1000) / 1000,
-        rotation: Math.round(rotation * 100) / 100,
-        blur: Math.round(blur * 100) / 100
-      };
-
-      const lastTransform = lastTransformsRef.current.get(i);
-      const hasChanged =
-        !lastTransform ||
-        Math.abs(lastTransform.translateY - newTransform.translateY) > 0.1 ||
-        Math.abs(lastTransform.scale - newTransform.scale) > 0.001 ||
-        Math.abs(lastTransform.rotation - newTransform.rotation) > 0.1 ||
-        Math.abs(lastTransform.blur - newTransform.blur) > 0.1;
-
-      if (hasChanged) {
-        const transform = `translate3d(0, ${newTransform.translateY}px, 0) scale(${newTransform.scale}) rotate(${newTransform.rotation}deg)`;
-        const filter = newTransform.blur > 0 ? `blur(${newTransform.blur}px)` : '';
-
-        card.style.transform = transform;
-        card.style.filter = filter;
-
-        lastTransformsRef.current.set(i, newTransform);
-      }
-
-      if (i === cardsRef.current.length - 1) {
-        const isInView = scrollTop >= pinStart && scrollTop <= pinEnd;
-        if (isInView && !stackCompletedRef.current) {
-          stackCompletedRef.current = true;
-          onStackComplete?.();
-        } else if (!isInView && stackCompletedRef.current) {
-          stackCompletedRef.current = false;
-        }
-      }
-    });
-
-    isUpdatingRef.current = false;
-  }, [
-    itemScale,
-    itemStackDistance,
-    stackPosition,
-    scaleEndPosition,
-    baseScale,
-    rotationAmount,
-    blurAmount,
-    useWindowScroll,
-    onStackComplete,
-    calculateProgress,
-    parsePercentage,
-    getScrollData,
-    getElementOffset
-  ]);
-
-  const handleScroll = useCallback(() => {
-    updateCardTransforms();
-  }, [updateCardTransforms]);
-
-  const setupLenis = useCallback(() => {
-    if (useWindowScroll) {
-      const lenis = new Lenis({
-        duration: 1.2,
-        easing: t => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-        smoothWheel: true,
-        touchMultiplier: 2,
-        infinite: false,
-        wheelMultiplier: 1,
-        lerp: 0.1,
-        syncTouch: true,
-        syncTouchLerp: 0.075
-      });
-
-      lenis.on('scroll', handleScroll);
-
-      const raf = time => {
-        lenis.raf(time);
-        animationFrameRef.current = requestAnimationFrame(raf);
-      };
-      animationFrameRef.current = requestAnimationFrame(raf);
-
-      lenisRef.current = lenis;
-      return lenis;
-    } else {
-      const scroller = scrollerRef.current;
-      if (!scroller) return;
-
-      const lenis = new Lenis({
-        wrapper: scroller,
-        content: scroller.querySelector('.scroll-stack-inner'),
-        duration: 1.2,
-        easing: t => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-        smoothWheel: true,
-        touchMultiplier: 2,
-        infinite: false,
-        gestureOrientationHandler: true,
-        normalizeWheel: true,
-        wheelMultiplier: 1,
-        touchInertiaMultiplier: 35,
-        lerp: 0.1,
-        syncTouch: true,
-        syncTouchLerp: 0.075,
-        touchInertia: 0.6
-      });
-
-      lenis.on('scroll', handleScroll);
-
-      const raf = time => {
-        lenis.raf(time);
-        animationFrameRef.current = requestAnimationFrame(raf);
-      };
-      animationFrameRef.current = requestAnimationFrame(raf);
-
-      lenisRef.current = lenis;
-      return lenis;
-    }
-  }, [handleScroll, useWindowScroll]);
+    },
+    [
+      itemScale,
+      itemStackDistance,
+      stackPosition,
+      scaleEndPosition,
+      baseScale,
+      rotationAmount,
+      blurAmount,
+      useWindowScroll,
+      onStackComplete,
+      calculateProgress,
+      parsePercentage,
+    ],
+  );
 
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
     const cards = Array.from(
       scroller
         ? scroller.querySelectorAll('.scroll-stack-card')
-        : (useWindowScroll ? document.querySelectorAll('.scroll-stack-card') : [])
+        : useWindowScroll
+          ? document.querySelectorAll('.scroll-stack-card')
+          : [],
     );
 
     cardsRef.current = cards;
@@ -261,41 +211,91 @@ const ScrollStack = ({
     cards.forEach((card, i) => {
       if (i < cards.length - 1) {
         card.style.marginBottom = `${itemDistance}px`;
+      } else {
+        card.style.marginBottom = '0px';
       }
-      card.style.willChange = 'transform, filter';
+      card.style.willChange = blurAmount > 0 ? 'transform, filter' : 'transform';
       card.style.transformOrigin = 'top center';
       card.style.backfaceVisibility = 'hidden';
-      card.style.transform = 'translateZ(0)';
-      card.style.webkitTransform = 'translateZ(0)';
-      card.style.perspective = '1000px';
-      card.style.webkitPerspective = '1000px';
+      card.style.transform = 'translate3d(0, 0, 0)';
     });
 
-    setupLenis();
+    measureLayout();
 
-    const scrollTarget = useWindowScroll ? window : scroller;
-    if (scrollTarget) {
-      scrollTarget.addEventListener('scroll', handleScroll, { passive: true });
-      window.addEventListener('resize', handleScroll, { passive: true });
+    const handleResize = () => {
+      measureLayout();
+      updateCardTransforms();
+    };
+
+    let resizeObserver;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(handleResize);
+      if (scroller) resizeObserver.observe(scroller);
+      if (useWindowScroll) resizeObserver.observe(document.documentElement);
     }
+    window.addEventListener('resize', handleResize, { passive: true });
 
-    updateCardTransforms();
+    let unsubscribeLenis = null;
+    let scrollTarget = null;
+    const onNativeScroll = () => updateCardTransforms();
+
+    if (useWindowScroll) {
+      if (globalLenis) {
+        globalLenis.resize();
+        unsubscribeLenis = globalLenis.on('scroll', (instance) => {
+          updateCardTransforms(instance.scroll);
+        });
+        updateCardTransforms(globalLenis.scroll);
+      } else {
+        scrollTarget = window;
+        scrollTarget.addEventListener('scroll', onNativeScroll, { passive: true });
+        updateCardTransforms();
+      }
+    } else if (scroller) {
+      const lenis = new Lenis({
+        wrapper: scroller,
+        content: scroller.querySelector('.scroll-stack-inner'),
+        lerp: 0.085,
+        smoothWheel: true,
+        syncTouch: false,
+        wheelMultiplier: 1,
+        overscroll: false,
+      });
+
+      unsubscribeLenis = lenis.on('scroll', (instance) => {
+        updateCardTransforms(instance.scroll);
+      });
+
+      const raf = (time) => {
+        lenis.raf(time);
+        animationFrameRef.current = requestAnimationFrame(raf);
+      };
+      animationFrameRef.current = requestAnimationFrame(raf);
+      localLenisRef.current = lenis;
+      updateCardTransforms(0);
+    }
 
     return () => {
       if (animationFrameRef.current) {
         cancelAnimationFrame(animationFrameRef.current);
       }
-      if (lenisRef.current) {
-        lenisRef.current.destroy();
+      if (unsubscribeLenis) {
+        unsubscribeLenis();
+      }
+      if (localLenisRef.current) {
+        localLenisRef.current.destroy();
+        localLenisRef.current = null;
       }
       if (scrollTarget) {
-        scrollTarget.removeEventListener('scroll', handleScroll);
+        scrollTarget.removeEventListener('scroll', onNativeScroll);
       }
-      window.removeEventListener('resize', handleScroll);
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+      }
+      window.removeEventListener('resize', handleResize);
       stackCompletedRef.current = false;
       cardsRef.current = [];
       transformsCache.clear();
-      isUpdatingRef.current = false;
     };
   }, [
     itemDistance,
@@ -309,9 +309,9 @@ const ScrollStack = ({
     blurAmount,
     useWindowScroll,
     onStackComplete,
-    setupLenis,
+    globalLenis,
+    measureLayout,
     updateCardTransforms,
-    handleScroll
   ]);
 
   return (

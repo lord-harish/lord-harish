@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 
 export default function useScrollDirection() {
-  const [scrollDirection, setScrollDirection] = useState('up');
-  const [scrollY, setScrollY] = useState(0);
+  const [state, setState] = useState({
+    scrollDirection: 'up',
+    isScrolled: false,
+    isPastThreshold: false,
+  });
 
   useEffect(() => {
     let lastScrollY = window.scrollY;
@@ -10,13 +13,31 @@ export default function useScrollDirection() {
 
     const updateDirection = () => {
       const currentScrollY = window.scrollY;
-      setScrollY(currentScrollY);
+      const nextIsScrolled = currentScrollY > 50;
+      const nextIsPastThreshold = currentScrollY > 200;
 
+      let nextDirection;
       if (Math.abs(currentScrollY - lastScrollY) > 5) {
-        setScrollDirection(currentScrollY > lastScrollY ? 'down' : 'up');
+        nextDirection = currentScrollY > lastScrollY ? 'down' : 'up';
+        lastScrollY = currentScrollY;
       }
 
-      lastScrollY = currentScrollY;
+      setState((prev) => {
+        const dir = nextDirection ?? prev.scrollDirection;
+        if (
+          prev.scrollDirection === dir &&
+          prev.isScrolled === nextIsScrolled &&
+          prev.isPastThreshold === nextIsPastThreshold
+        ) {
+          return prev;
+        }
+        return {
+          scrollDirection: dir,
+          isScrolled: nextIsScrolled,
+          isPastThreshold: nextIsPastThreshold,
+        };
+      });
+
       ticking = false;
     };
 
@@ -27,9 +48,10 @@ export default function useScrollDirection() {
       }
     };
 
+    updateDirection();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  return { scrollDirection, scrollY };
+  return state;
 }

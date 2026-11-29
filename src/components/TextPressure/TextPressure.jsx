@@ -56,75 +56,60 @@ const TextPressure = ({
   const chars = text.split('');
 
   useEffect(() => {
+    const container = containerRef.current;
+    let isVisible = true;
+    let isSettled = false;
+
+    const wakeUp = () => {
+      isSettled = false;
+    };
+
     const handleMouseMove = (e) => {
       cursorRef.current.x = e.clientX;
       cursorRef.current.y = e.clientY;
+      wakeUp();
     };
     const handleTouchMove = (e) => {
       if (e.touches && e.touches[0]) {
         const t = e.touches[0];
         cursorRef.current.x = t.clientX;
         cursorRef.current.y = t.clientY;
+        wakeUp();
       }
     };
 
-    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
     window.addEventListener('touchmove', handleTouchMove, { passive: true });
 
-    if (containerRef.current) {
+    if (container) {
       const { left, top, width: containerW, height: containerH } =
-        containerRef.current.getBoundingClientRect();
+        container.getBoundingClientRect();
       mouseRef.current.x = left + containerW / 2;
       mouseRef.current.y = top + containerH / 2;
       cursorRef.current.x = mouseRef.current.x;
       cursorRef.current.y = mouseRef.current.y;
     }
 
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('touchmove', handleTouchMove);
-    };
-  }, []);
+    let observer;
+    if (container && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        ([entry]) => {
+          isVisible = entry.isIntersecting;
+          if (isVisible) wakeUp();
+        },
+        { threshold: 0 },
+      );
+      observer.observe(container);
+    }
 
-  const setSize = useCallback(() => {
-    if (!containerRef.current || !titleRef.current) return;
-
-    const { width: containerW, height: containerH } =
-      containerRef.current.getBoundingClientRect();
-
-    let newFontSize = containerW / (chars.length / 2);
-    newFontSize = Math.max(newFontSize, minFontSize);
-
-    setFontSize(newFontSize);
-    setScaleY(1);
-    setLineHeight(1);
-
-    requestAnimationFrame(() => {
-      if (!titleRef.current) return;
-      const textRect = titleRef.current.getBoundingClientRect();
-
-      if (scale && textRect.height > 0) {
-        const yRatio = containerH / textRect.height;
-        setScaleY(yRatio);
-        setLineHeight(yRatio);
-      }
-    });
-  }, [chars.length, minFontSize, scale]);
-
-  useEffect(() => {
-    const debouncedSetSize = debounce(setSize, 100);
-    debouncedSetSize();
-    window.addEventListener('resize', debouncedSetSize);
-    return () => window.removeEventListener('resize', debouncedSetSize);
-  }, [setSize]);
-
-  useEffect(() => {
     let rafId;
     const animate = () => {
-      mouseRef.current.x += (cursorRef.current.x - mouseRef.current.x) / 15;
-      mouseRef.current.y += (cursorRef.current.y - mouseRef.current.y) / 15;
+      if (isVisible && !isSettled && titleRef.current) {
+        const dx = cursorRef.current.x - mouseRef.current.x;
+        const dy = cursorRef.current.y - mouseRef.current.y;
+        mouseRef.current.x += dx / 15;
+        mouseRef.current.y += dy / 15;
 
-      if (titleRef.current) {
         const titleRect = titleRef.current.getBoundingClientRect();
         const maxDist = Math.max(titleRect.width / 2, 200);
 
@@ -153,14 +138,56 @@ const TextPressure = ({
             span.style.opacity = alphaVal;
           }
         });
+
+        if (Math.abs(dx) < 0.25 && Math.abs(dy) < 0.25) {
+          isSettled = true;
+        }
       }
 
       rafId = requestAnimationFrame(animate);
     };
 
-    animate();
-    return () => cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(animate);
+
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('touchmove', handleTouchMove);
+      observer?.disconnect();
+      cancelAnimationFrame(rafId);
+    };
   }, [width, weight, italic, alpha]);
+
+  const setSize = useCallback(() => {
+    if (!containerRef.current || !titleRef.current) return;
+
+    const containerW = containerRef.current.clientWidth;
+    const containerH = containerRef.current.clientHeight;
+
+    let newFontSize = containerW / (chars.length / 2);
+    newFontSize = Math.max(newFontSize, minFontSize);
+
+    setFontSize(newFontSize);
+    setScaleY(1);
+    setLineHeight(1);
+
+    requestAnimationFrame(() => {
+      if (!titleRef.current) return;
+      const textH = titleRef.current.offsetHeight;
+
+      if (scale && textH > 0) {
+        const yRatio = containerH / textH;
+        setScaleY(yRatio);
+        setLineHeight(yRatio);
+      }
+    });
+  }, [chars.length, minFontSize, scale]);
+
+  useEffect(() => {
+    const debouncedSetSize = debounce(setSize, 100);
+    debouncedSetSize();
+    window.addEventListener('resize', debouncedSetSize);
+    return () => window.removeEventListener('resize', debouncedSetSize);
+  }, [setSize]);
 
   const styleElement = useMemo(() => {
     return (

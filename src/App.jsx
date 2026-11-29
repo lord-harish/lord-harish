@@ -1,9 +1,10 @@
 import { Route, Routes } from 'react-router-dom';
+import { SmoothScrollProvider } from './context/SmoothScrollContext.jsx';
 import Navbar from './components/Navbar/Navbar.jsx';
 import Footer from './components/Footer/Footer.jsx';
 import ParticleBackground from './components/ParticleBackground/ParticleBackground.jsx';
 import ScrollProgress from './components/ScrollProgress/ScrollProgress.jsx';
-import HeroSection from './sections/HeroSection.jsx';
+import LaptopReveal from './components/LaptopReveal/LaptopReveal.jsx';
 import AboutSection from './sections/AboutSection.jsx';
 import SkillsSection from './sections/SkillsSection.jsx';
 import ProjectsSection from './sections/ProjectsSection.jsx';
@@ -16,7 +17,9 @@ import ProjectDetails from './pages/ProjectDetails.jsx';
 function HomePage() {
   return (
     <main>
-      <HeroSection />
+      {/* Cinematic laptop reveal hero — white bg, transitions into dark portfolio */}
+      <LaptopReveal />
+      {/* Existing portfolio sections continue naturally after the reveal */}
       <AboutSection />
       <SkillsSection />
       <ProjectsSection />
@@ -30,16 +33,18 @@ function HomePage() {
 
 export default function App() {
   return (
-    <div className="min-h-screen overflow-hidden bg-void text-white/90 antialiased">
-      <ParticleBackground />
-      <ScrollProgress />
-      <Navbar />
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/projects/:slug" element={<ProjectDetails />} />
-        <Route path="*" element={<HomePage />} />
-      </Routes>
-      <Footer />
-    </div>
+    <SmoothScrollProvider>
+      <div className="min-h-screen overflow-x-clip bg-void text-white/90 antialiased">
+        <ParticleBackground />
+        <ScrollProgress />
+        <Navbar />
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/projects/:slug" element={<ProjectDetails />} />
+          <Route path="*" element={<HomePage />} />
+        </Routes>
+        <Footer />
+      </div>
+    </SmoothScrollProvider>
   );
 }

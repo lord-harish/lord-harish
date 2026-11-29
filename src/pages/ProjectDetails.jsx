@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { CheckCircle2, Route, Target } from 'lucide-react';
+import { useLenis } from '../context/SmoothScrollContext.jsx';
 import ProjectHero from '../components/ProjectHero.jsx';
 import ProjectSection from '../components/ProjectSection.jsx';
 import TechBadge from '../components/TechBadge.jsx';
@@ -11,10 +12,11 @@ import { getProjectBySlug } from '../data/projectsData.js';
 export default function ProjectDetails() {
   const { slug } = useParams();
   const project = getProjectBySlug(slug);
+  const { scrollTo } = useLenis();
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [slug]);
+    scrollTo(0, { immediate: true });
+  }, [slug, scrollTo]);
 
   if (!project) {
     return <Navigate to="/" replace />;

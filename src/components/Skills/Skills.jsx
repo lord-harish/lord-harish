@@ -64,7 +64,7 @@ export default function Skills() {
               scaleEndPosition="10%"
               baseScale={0.88}
               itemScale={0.025}
-              blurAmount={1.2}
+              blurAmount={0}
               rotationAmount={0}
               className="w-full"
             >

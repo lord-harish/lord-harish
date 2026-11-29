@@ -90,10 +90,10 @@ function TypingText() {
   );
 }
 
-export default function Hero() {
+export default function Hero({ sectionId = 'home' }) {
   return (
     <section
-      id="home"
+      id={sectionId}
       className="relative z-10 flex flex-col justify-center px-4 pb-8 pt-20 sm:px-6 sm:pb-12 sm:pt-24 lg:min-h-screen lg:px-8 lg:pt-28"
     >
       <div className="mx-auto grid w-full max-w-7xl items-center gap-6 sm:gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:gap-10">

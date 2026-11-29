@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Menu, X } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import useScrollDirection from '../../hooks/useScrollDirection.js';
 import useActiveSection from '../../hooks/useActiveSection.js';
+import { useLenis } from '../../context/SmoothScrollContext.jsx';
 import { emailUrl } from '../../data/links.js';
 
 const navItems = [
@@ -40,23 +42,69 @@ function NavLink({ item, isActive, onClick }) {
 }
 
 export default function Navbar() {
-  const { scrollDirection, scrollY } = useScrollDirection();
+  const { scrollDirection, isScrolled, isPastThreshold } = useScrollDirection();
   const activeSection = useActiveSection();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { scrollTo } = useLenis();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const [pastReveal, setPastReveal] = useState(false);
 
-  const isHidden = scrollDirection === 'down' && scrollY > 200;
-  const isScrolled = scrollY > 50;
+  // Detect when user has scrolled past the laptop reveal hero
+  useEffect(() => {
+    const checkReveal = () => {
+      // The reveal section has ~350vh worth of scroll (pin + 350% end).
+      // Once past that, show the navbar.
+      const heroEl = document.getElementById('home');
+      if (!heroEl) {
+        setPastReveal(true);
+        return;
+      }
+      // When the hero is pinned by GSAP, the spacer takes its height.
+      // The about section is a good reference point.
+      const aboutEl = document.getElementById('about');
+      if (aboutEl) {
+        const aboutRect = aboutEl.getBoundingClientRect();
+        // Show navbar when about section is approaching viewport
+        setPastReveal(aboutRect.top < window.innerHeight * 1.5);
+      } else {
+        // Fallback: show after significant scroll
+        setPastReveal(window.scrollY > window.innerHeight * 2);
+      }
+    };
 
-  const handleNavClick = () => {
+    checkReveal();
+    window.addEventListener('scroll', checkReveal, { passive: true });
+    return () => window.removeEventListener('scroll', checkReveal);
+  }, []);
+
+  // On project detail pages, always show navbar
+  const isProjectPage = pathname !== '/';
+
+  const isHidden = scrollDirection === 'down' && isPastThreshold;
+  const shouldShow = isProjectPage || pastReveal;
+
+  const handleNavClick = (event, href) => {
+    event.preventDefault();
     setMobileOpen(false);
+
+    if (pathname !== '/') {
+      navigate('/');
+      requestAnimationFrame(() => {
+        setTimeout(() => scrollTo(href), 60);
+      });
+      return;
+    }
+
+    scrollTo(href);
   };
 
   return (
     <>
       <motion.header
         initial={{ y: -100 }}
-        animate={{ y: isHidden ? -100 : 0 }}
-        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+        animate={{ y: !shouldShow || isHidden ? -100 : 0 }}
+        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
         className="fixed left-0 right-0 top-0 z-50"
         style={{
           borderBottom: isScrolled ? '1px solid rgba(255,255,255,0.08)' : '1px solid transparent',
@@ -74,7 +122,7 @@ export default function Navbar() {
                 key={item.label}
                 item={item}
                 isActive={activeSection === item.href.slice(1)}
-                onClick={handleNavClick}
+                onClick={(e) => handleNavClick(e, item.href)}
               />
             ))}
           </div>
@@ -121,7 +169,7 @@ export default function Navbar() {
                 <motion.a
                   key={item.label}
                   href={item.href}
-                  onClick={handleNavClick}
+                  onClick={(e) => handleNavClick(e, item.href)}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.06, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
@@ -136,7 +184,7 @@ export default function Navbar() {
               ))}
               <a
                 href={emailUrl}
-                onClick={handleNavClick}
+                onClick={() => setMobileOpen(false)}
                 className="mt-4 rounded-full bg-neon px-8 py-3 text-base font-bold text-void shadow-neon"
               >
                 Contact me
