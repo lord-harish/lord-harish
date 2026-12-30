@@ -70,10 +70,16 @@ export default function Skills() {
             >
               {filteredCategories.map(({ title, description, skills, icon: Icon }, index) => (
                 <ScrollStackItem key={title} itemClassName="w-full">
-                  <div className="group relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#121726]/95 via-[#0B0E18]/95 to-[#06080E]/98 p-6 shadow-2xl backdrop-blur-2xl transition-all duration-300 hover:border-neon/40 hover:shadow-neon/20 sm:rounded-3xl sm:p-8 md:p-9">
-                    {/* Glowing background ambient blob */}
-                    <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-neon/10 blur-3xl transition-opacity duration-500 group-hover:bg-neon/20" />
-                    <div className="pointer-events-none absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-electric/5 blur-3xl" />
+                  <div className="glass-panel group relative overflow-hidden rounded-2xl p-6 transition-all duration-300 sm:rounded-3xl sm:p-8 md:p-9">
+                    {/* Lightweight radial glow (no expensive GPU blur filter) */}
+                    <div
+                      className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full opacity-20 transition-opacity duration-500 group-hover:opacity-35"
+                      style={{ background: 'radial-gradient(circle, rgba(0,255,136,0.35) 0%, transparent 70%)' }}
+                    />
+                    <div
+                      className="pointer-events-none absolute -bottom-16 -left-16 h-48 w-48 rounded-full opacity-15"
+                      style={{ background: 'radial-gradient(circle, rgba(60,255,176,0.25) 0%, transparent 70%)' }}
+                    />
 
                     {/* Corner Cyberpunk Tag */}
                     <div className="pointer-events-none absolute bottom-4 right-5 hidden font-mono text-[0.65rem] tracking-widest text-white/20 sm:block">
@@ -128,7 +134,7 @@ export default function Skills() {
                         {skills.map((skill) => (
                           <span
                             key={skill}
-                            className="glass-pill rounded-lg px-3 py-1.5 text-xs font-semibold text-secondary/90 backdrop-blur-md transition-all duration-200 hover:scale-105 hover:border-neon/40 hover:text-white hover:shadow-neon/20 sm:text-sm"
+                            className="glass-pill rounded-lg px-3 py-1.5 text-xs font-semibold text-secondary/90 transition-colors duration-200 hover:border-neon/40 hover:text-white sm:text-sm"
                           >
                             {skill}
                           </span>

@@ -5,7 +5,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import useScrollDirection from '../../hooks/useScrollDirection.js';
 import useActiveSection from '../../hooks/useActiveSection.js';
 import { useLenis } from '../../context/SmoothScrollContext.jsx';
-import { emailUrl } from '../../data/links.js';
 
 const navItems = [
   { label: 'Home', href: '#home' },
@@ -130,7 +129,11 @@ export default function Navbar() {
           {/* Contact me green pill button */}
           <div className="hidden md:block">
             <a
-              href={emailUrl}
+              href="#contact"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollTo('#contact');
+              }}
               className="btn-magnetic inline-flex items-center justify-center rounded-full bg-neon px-6 py-2.5 text-sm font-bold text-void shadow-neon transition-all duration-300 hover:scale-105 hover:bg-white"
             >
               Contact me
@@ -183,8 +186,12 @@ export default function Navbar() {
                 </motion.a>
               ))}
               <a
-                href={emailUrl}
-                onClick={() => setMobileOpen(false)}
+                href="#contact"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setMobileOpen(false);
+                  scrollTo('#contact');
+                }}
                 className="mt-4 rounded-full bg-neon px-8 py-3 text-base font-bold text-void shadow-neon"
               >
                 Contact me

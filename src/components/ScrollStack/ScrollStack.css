@@ -10,9 +10,6 @@
   overflow-x: visible;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  -webkit-transform: translateZ(0);
-  transform: translateZ(0);
-  will-change: scroll-position;
 }
 
 .scroll-stack-scroller.window-scroll {
@@ -22,7 +19,7 @@
 
 .scroll-stack-inner {
   position: relative;
-  padding: 3rem 1rem 22rem;
+  padding: 1.5rem 0.25rem 3rem;
   width: 100%;
   max-width: 1000px;
   margin: 0 auto;
@@ -31,32 +28,22 @@
 
 @media (min-width: 640px) {
   .scroll-stack-inner {
-    padding: 4rem 1.5rem 26rem;
+    padding: 2.5rem 1.5rem 5rem;
   }
 }
 
 @media (min-width: 1024px) {
   .scroll-stack-inner {
-    padding: 4rem 2rem 30rem;
+    padding: 3rem 2rem 6rem;
   }
-}
-
-.scroll-stack-card-wrapper {
-  position: relative;
 }
 
 .scroll-stack-card {
   transform-origin: top center;
   will-change: transform;
-  backface-visibility: hidden;
-  transform-style: preserve-3d;
   width: 100%;
-  min-height: 18rem;
-  margin: 24px 0;
   box-sizing: border-box;
-  -webkit-transform: translateZ(0);
-  transform: translateZ(0);
-  position: relative;
+  position: sticky;
 }
 
 .scroll-stack-end {

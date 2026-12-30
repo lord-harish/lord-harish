@@ -228,7 +228,23 @@ export const achievements = [
     ],
   },
   {
-    title: 'PSG IMSR',
+    title: 'AICTE Course',
+    icon: BookOpen,
+    badge: 'IUCEE • AI',
+    images: [
+      '/assets/achievements/achievement-6-10.png',
+    ],
+    description:
+      'Completed the "Artificial Intelligence for All" course (May to July 2024) conducted by the Indo Universal Collaboration for Engineering Education (IUCEE Foundation), featuring 8 webinars with assignments led by Dr. Rao Vemuri (UC Davis Retd., USA).',
+    highlights: [
+      'Artificial Intelligence for All',
+      'IUCEE Foundation',
+      '8 Webinars with Assignments',
+      'May – July 2024',
+    ],
+  },
+  {
+    title: 'PSG IMSR Consultancy Project',
     icon: Sparkles,
     badge: 'Research',
     images: [
@@ -298,7 +314,6 @@ export const achievements = [
       '/assets/achievements/achievement-6-7.png',
       '/assets/achievements/achievement-6-8.png',
       '/assets/achievements/achievement-6-9.png',
-      '/assets/achievements/achievement-6-10.png',
     ],
     description:
       'Continuously improving skills in team Collaboration, problem solving, and technical expertise by participating in various inter college events and competitions focused on emerging technologies and real-world solutions.',
@@ -344,6 +359,7 @@ export const achievements = [
       '86 Total Course Hours (8.6 CEUs)',
     ],
   },
+
 ];
 
 export const techStack = [

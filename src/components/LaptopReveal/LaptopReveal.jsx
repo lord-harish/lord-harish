@@ -6,6 +6,7 @@ import Hero from '../Hero/Hero.jsx';
 import WhiteStageField from './WhiteStageField.jsx';
 
 gsap.registerPlugin(ScrollTrigger);
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 const DEVICE_CONFIGS = {
   desktop: {
@@ -317,7 +318,12 @@ export default function LaptopReveal() {
       deviceImg.addEventListener('load', init, { once: true });
     }
 
+    let lastWidth = window.innerWidth;
     const handleResize = () => {
+      // Ignore height-only resizes caused by mobile browser address bar showing/hiding
+      if (window.innerWidth === lastWidth) return;
+      lastWidth = window.innerWidth;
+
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
         buildTimeline();
