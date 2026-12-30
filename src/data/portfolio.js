@@ -327,6 +327,23 @@ export const achievements = [
       'Google Gemini & Prompt Engineering',
     ],
   },
+  {
+    title: 'University Courses',
+    icon: GraduationCap,
+    badge: 'Saylor University',
+    images: [
+      '/assets/achievements/achievement-8-1.jpg',
+      '/assets/achievements/achievement-8-2.jpg',
+    ],
+    description:
+      'Completed IACET-accredited university-level courses from Saylor University in CS301: Computer Architecture (48 hours, Grade: 96%) and CS402: Computer Communications and Networks (38 hours, Grade: 92%).',
+    highlights: [
+      'CS301: Computer Architecture (96%)',
+      'CS402: Computer Communications & Networks (92%)',
+      'Saylor University • IACET Accredited',
+      '86 Total Course Hours (8.6 CEUs)',
+    ],
+  },
 ];
 
 export const techStack = [
